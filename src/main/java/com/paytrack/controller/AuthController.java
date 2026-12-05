@@ -29,7 +29,7 @@ public class AuthController {
 
     @PostMapping("/login")
     public ResponseEntity<LoginResponse> login(@Valid @RequestBody LoginRequest req) {
-        // --- LOGS DE DIAGNOSTIC (à retirer une fois le problème résolu) ---
+        // --- LOGS DE DIAGNOSTIC ---
         System.out.println("=== LoginRequest reçu ===");
         System.out.println("username = [" + req.username() + "]");
         System.out.println("password = [" + req.password() + "]");

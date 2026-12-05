@@ -253,13 +253,13 @@ jobs:
           echo "Waiting for application to be healthy..."
           for i in $(seq 1 20); do
             if curl -sf http://localhost:8081/actuator/health; then
-              echo "✅ Application is healthy!"
+              echo "Application is healthy!"
               exit 0
             fi
             echo "Application not ready yet (attempt $i/20)..."
             sleep 5
           done
-          echo "❌ Health check failed after 20 attempts"
+          echo "Health check failed after 20 attempts"
           docker logs paytrack-canary
           exit 1
 
@@ -299,13 +299,13 @@ jobs:
           echo "Waiting for application to be healthy..."
           for i in $(seq 1 30); do
             if curl -sf http://localhost:8080/actuator/health; then
-              echo "✅ Production deployment successful!"
+              echo "Production deployment successful!"
               exit 0
             fi
             echo "Application not ready yet (attempt $i/30)..."
             sleep 5
           done
-          echo "❌ Production health check failed"
+          echo "Production health check failed"
           docker compose logs
           exit 1
 
