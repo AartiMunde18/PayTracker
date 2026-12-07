@@ -1,6 +1,8 @@
 
 package com.paytrack.recurring;
 
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.YearMonth;
@@ -9,10 +11,11 @@ import java.util.List;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import com.paytrack.invoice.Invoice;
 import com.paytrack.invoice.InvoiceCalculationService;
-import com.paytrack.invoice.InvoiceLine;
-import com.paytrack.invoice.InvoiceRepository;
+import com.paytrack.model.Invoice;
+import com.paytrack.model.InvoiceLineItem;
+import com.paytrack.repository.InvoiceRepository;
+import com.paytrack.service.InvoiceNumberGenerator;
 
 @Service
 public class RecurringInvoiceGenerationService {
@@ -21,17 +24,20 @@ public class RecurringInvoiceGenerationService {
     private final RecurringInvoiceRunRepository runRepository;
     private final InvoiceRepository invoiceRepository;
     private final InvoiceCalculationService calculationService;
+    private final InvoiceNumberGenerator invoiceNumberGenerator;
 
     public RecurringInvoiceGenerationService(
             RecurringInvoiceTemplateRepository templateRepository,
             RecurringInvoiceRunRepository runRepository,
             InvoiceRepository invoiceRepository,
-            InvoiceCalculationService calculationService) {
+            InvoiceCalculationService calculationService,
+            InvoiceNumberGenerator invoiceNumberGenerator) {
 
         this.templateRepository = templateRepository;
         this.runRepository = runRepository;
         this.invoiceRepository = invoiceRepository;
         this.calculationService = calculationService;
+        this.invoiceNumberGenerator = invoiceNumberGenerator;
     }
 
     @Transactional
@@ -41,7 +47,6 @@ public class RecurringInvoiceGenerationService {
                 templateRepository.findAll();
 
         int generatedCount = 0;
-
         String billingPeriod = YearMonth.from(today).toString();
 
         for (RecurringInvoiceTemplate template : templates) {
@@ -66,58 +71,59 @@ public class RecurringInvoiceGenerationService {
 
             Invoice invoice = new Invoice();
 
-            invoice.setCustomerName(template.getCustomerName());
+            invoice.setTenantId(template.getTenantId());
+            invoice.setCustomer(template.getCustomerName());
             invoice.setCurrency(template.getCurrency());
-            invoice.setCreatedAt(LocalDateTime.now());
+            invoice.setStatus("ISSUED");
+
+            invoice.setInvoiceNumber(
+                    invoiceNumberGenerator.nextNumber(
+                            template.getTenantId(),
+                            String.valueOf(today.getYear())
+                    )
+            );
+
+            BigDecimal total = BigDecimal.ZERO;
 
             for (RecurringInvoiceTemplateLine templateLine
                     : template.getLines()) {
 
-                InvoiceLine invoiceLine = new InvoiceLine();
-
-                invoiceLine.setDescription(
-                        templateLine.getDescription());
-
-                invoiceLine.setQuantity(
-                        templateLine.getQuantity());
-
-                invoiceLine.setUnitPrice(
-                        templateLine.getUnitPrice());
-
-                invoiceLine.setDiscountPercent(
-                        templateLine.getDiscountPercent());
-
-                invoiceLine.setCurrency(template.getCurrency());
-
-                invoiceLine.setLineTotal(
+                BigDecimal lineTotal =
                         calculationService.calculateLineTotal(
                                 templateLine.getQuantity(),
                                 templateLine.getUnitPrice(),
                                 templateLine.getDiscountPercent()
-                        )
+                        );
+
+                total = total.add(lineTotal);
+
+                InvoiceLineItem invoiceLine = new InvoiceLineItem();
+
+                invoiceLine.setDescription(
+                        templateLine.getDescription()
                 );
+                invoiceLine.setQuantity(
+                        templateLine.getQuantity()
+                );
+                invoiceLine.setUnitPrice(
+                        templateLine.getUnitPrice()
+                );
+                invoiceLine.setDiscountPercent(
+                        templateLine.getDiscountPercent()
+                );
+                invoiceLine.setLineTotal(lineTotal);
+                invoiceLine.setCurrency(template.getCurrency());
 
                 invoice.addLine(invoiceLine);
             }
 
-            java.math.BigDecimal total = template.getLines()
-                    .stream()
-                    .map(line -> calculationService.calculateLineTotal(
-                            line.getQuantity(),
-                            line.getUnitPrice(),
-                            line.getDiscountPercent()
-                    ))
-                    .reduce(
-                            java.math.BigDecimal.ZERO,
-                            java.math.BigDecimal::add
-                    );
-
-            invoice.setTotal(total);
+            invoice.setAmount(
+                    total.setScale(2, RoundingMode.HALF_UP)
+            );
 
             Invoice savedInvoice = invoiceRepository.save(invoice);
 
             RecurringInvoiceRun run = new RecurringInvoiceRun();
-
             run.setTemplate(template);
             run.setBillingPeriod(billingPeriod);
             run.setGeneratedInvoiceId(savedInvoice.getId());

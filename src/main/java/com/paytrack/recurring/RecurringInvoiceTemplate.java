@@ -14,6 +14,9 @@ import jakarta.persistence.Id;
 import jakarta.persistence.OneToMany;
 import jakarta.persistence.Table;
 
+import java.util.UUID;
+import jakarta.persistence.Column;
+
 @Entity
 @Table(name = "recurring_invoice_templates")
 public class RecurringInvoiceTemplate {
@@ -21,6 +24,8 @@ public class RecurringInvoiceTemplate {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
+    @Column(name = "tenant_id", nullable = false, columnDefinition = "uuid")
+    private UUID tenantId;
 
     private String templateName;
 
@@ -124,5 +129,13 @@ public class RecurringInvoiceTemplate {
     public void addLine(RecurringInvoiceTemplateLine line) {
         lines.add(line);
         line.setTemplate(this);
+    }
+
+    public UUID getTenantId() {
+        return tenantId;
+    }
+
+    public void setTenantId(UUID tenantId) {
+        this.tenantId = tenantId;
     }
 }

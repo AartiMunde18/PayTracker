@@ -2,6 +2,7 @@
 package com.paytrack.invoice;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.mockito.Mockito.mock;
 
 import java.math.BigDecimal;
 import java.util.List;
@@ -32,7 +33,12 @@ class InvoiceDraftServiceTest {
                 )
         );
 
-        InvoiceDraftService service = new InvoiceDraftService(new InvoiceCalculationService());
+        InvoiceRepository invoiceRepository = mock(InvoiceRepository.class);
+
+        InvoiceDraftService service = new InvoiceDraftService(
+                new InvoiceCalculationService(),
+                invoiceRepository
+        );
 
         InvoiceDraftResponse response = service.createDraft(request);
 
@@ -58,4 +64,3 @@ class InvoiceDraftServiceTest {
         );
     }
 }
-

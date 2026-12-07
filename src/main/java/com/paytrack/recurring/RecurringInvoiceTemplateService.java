@@ -7,6 +7,8 @@ import java.util.List;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.paytrack.security.TenantContext;
+
 @Service
 public class RecurringInvoiceTemplateService {
 
@@ -22,6 +24,9 @@ public class RecurringInvoiceTemplateService {
             RecurringInvoiceTemplateRequest request) {
 
         RecurringInvoiceTemplate template = new RecurringInvoiceTemplate();
+
+        // Tenant comes from the authenticated user, never from the request.
+        template.setTenantId(TenantContext.get());
 
         template.setCustomerName(request.customerName());
         template.setCurrency(request.currency());
@@ -76,14 +81,15 @@ public class RecurringInvoiceTemplateService {
     }
 
     public List<RecurringInvoiceTemplate> getAllTemplates() {
-        return templateRepository.findAll();
+        return templateRepository.findAllByTenantId(TenantContext.get());
     }
 
     public RecurringInvoiceTemplate getTemplateById(Long id) {
-        return templateRepository.findById(id)
-                .orElseThrow(() ->
-                        new RuntimeException(
-                                "Recurring invoice template not found with ID: " + id));
+        return templateRepository.findByIdAndTenantId(
+                id, TenantContext.get()
+        ).orElseThrow(() ->
+                new RuntimeException(
+                        "Recurring invoice template not found with ID: " + id));
     }
 
     @Transactional
