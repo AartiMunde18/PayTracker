@@ -1,3 +1,4 @@
+
 package com.paytrack.controller;
 
 import com.paytrack.dto.LoginRequest;
@@ -29,49 +30,28 @@ public class AuthController {
 
     @PostMapping("/login")
     public ResponseEntity<LoginResponse> login(@Valid @RequestBody LoginRequest req) {
-        // --- LOGS DE DIAGNOSTIC ---
-        System.out.println("=== LoginRequest reçu ===");
-        System.out.println("username = [" + req.username() + "]");
-        System.out.println("password = [" + req.password() + "]");
-        System.out.println("password length = " + (req.password() != null ? req.password().length() : 0));
-        // -------------------------------------------------------------------
-
         return ResponseEntity.ok(authService.login(req));
     }
 
-    /**
-     * Transforme les erreurs d'authentification (mauvais mot de passe, utilisateur inconnu)
-     * en 401 Unauthorized clair, au lieu d'un 400 ou 500 opaque.
-     */
     @ExceptionHandler(AuthenticationException.class)
     public ResponseEntity<Map<String, String>> handleAuthException(AuthenticationException e) {
-        System.out.println("=== AuthenticationException ===");
-        System.out.println("Type    : " + e.getClass().getSimpleName());
-        System.out.println("Message : " + e.getMessage());
-
         Map<String, String> body = new HashMap<>();
         body.put("error", "Unauthorized");
-        body.put("message", e.getMessage());
+        body.put("message", "Invalid username or password");
         return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(body);
     }
 
-    /**
-     * Transforme les erreurs de validation (@NotBlank, @Email, etc.)
-     * en 400 Bad Request avec la liste précise des champs en cause.
-     */
     @ExceptionHandler(MethodArgumentNotValidException.class)
-    public ResponseEntity<Map<String, Object>> handleValidationException(MethodArgumentNotValidException e) {
-        System.out.println("=== ValidationException ===");
-        e.getBindingResult().getFieldErrors().forEach(err ->
-                System.out.println("Champ en erreur: " + err.getField()
-                        + " | valeur rejetée: [" + err.getRejectedValue() + "]"
-                        + " | message: " + err.getDefaultMessage()));
+    public ResponseEntity<Map<String, Object>> handleValidationException(
+            MethodArgumentNotValidException e) {
 
         Map<String, Object> body = new HashMap<>();
         body.put("error", "Bad Request");
+
         Map<String, String> fieldErrors = new HashMap<>();
         e.getBindingResult().getFieldErrors().forEach(err ->
                 fieldErrors.put(err.getField(), err.getDefaultMessage()));
+
         body.put("fields", fieldErrors);
         return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(body);
     }
