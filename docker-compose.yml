@@ -1,3 +1,4 @@
+
 services:
   postgres:
     image: postgres:16-alpine
@@ -31,6 +32,25 @@ services:
     networks:
       - paytrack_net
 
+  rabbitmq:
+    image: rabbitmq:3-management
+    container_name: paytrack-rabbitmq
+    environment:
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_USERNAME}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD}
+    ports:
+      - "5672:5672"
+      - "15672:15672"
+    volumes:
+      - rabbitmq_data:/var/lib/rabbitmq
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - paytrack_net
+
   app:
     build:
       context: .
@@ -42,6 +62,10 @@ services:
       SPRING_DATASOURCE_PASSWORD: paytrack
       SPRING_DATA_REDIS_HOST: redis
       SPRING_DATA_REDIS_PORT: 6379
+      SPRING_RABBITMQ_HOST: rabbitmq
+      SPRING_RABBITMQ_PORT: 5672
+      SPRING_RABBITMQ_USERNAME: ${RABBITMQ_USERNAME}
+      SPRING_RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD}
       SPRING_PROFILES_ACTIVE: docker
     ports:
       - "8080:8080"
@@ -50,11 +74,14 @@ services:
         condition: service_healthy
       redis:
         condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
     networks:
       - paytrack_net
 
 volumes:
   postgres_data:
+  rabbitmq_data:
 
 networks:
   paytrack_net:
