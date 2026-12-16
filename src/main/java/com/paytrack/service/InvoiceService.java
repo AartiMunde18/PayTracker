@@ -1,3 +1,4 @@
+
 package com.paytrack.service;
 
 import com.paytrack.dto.InvoiceDto;
@@ -30,8 +31,8 @@ public class InvoiceService {
     @Transactional(readOnly = true)
     public InvoiceDto findByIdForCurrentTenant(Long id) {
         UUID tenantId = TenantContext.get();
-        return invoiceRepository.findById(id)
-                .filter(inv -> tenantId.equals(inv.getTenantId()))
+
+        return invoiceRepository.findByIdAndTenantId(id, tenantId)
                 .map(this::toDto)
                 .orElseThrow(() -> new org.springframework.web.server.ResponseStatusException(
                         org.springframework.http.HttpStatus.NOT_FOUND,
